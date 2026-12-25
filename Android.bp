@@ -1,0 +1,18 @@
+// Copyright (C) 2026 YorokobiMaster
+// SPDX-License-Identifier: Apache-2.0
+
+license {
+    name: "touchfeature-license",
+    license_kinds: ["SPDX-license-identifier-Apache-2.0"],
+    license_text: ["LICENSE"],
+    visibility: [":__subpackages__"],
+}
+
+java_library {
+    name: "touchfeature-client",
+    licenses: ["touchfeature-license"],
+    srcs: ["src/**/*.java", "aidl/**/*.aidl"],
+    aidl: { local_include_dirs: ["aidl"] },
+    installable: false,
+    platform_apis: true,
+}
