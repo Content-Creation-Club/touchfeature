@@ -15,15 +15,9 @@ public final class TouchPanel {
     public static final int FOD_ENABLE = 10;
     public static final int DOUBLE_TAP = 14;
     public static final int FOD_AUTH_STATE = 41;
-    public static final int GLOVE = 101;
     public static final int SUPER_REPORT = 202;
 
-    public record Limits(int min, int max, int standard) {
-        public boolean accepts(int value) { return value >= min && value <= max; }
-        public boolean toggle() { return min == 0 && max == 1; }
-    }
-
-    private final ITouchFeature remote;
+    final ITouchFeature remote;
 
     TouchPanel(IBinder binder) { remote = ITouchFeature.Stub.asInterface(binder); }
 
@@ -33,30 +27,14 @@ public final class TouchPanel {
     }
 
     public int read(int mode) throws RemoteException {
-        if (mode == FOD_AUTH_STATE) throw new IllegalArgumentException("Command-only mode");
         if (mode != SUPER_REPORT) return remote.getModeCurValue(PRIMARY, mode);
         // The integer getter for super report returns zero even while enabled.
         String status = remote.getModeCurValueString(PRIMARY, mode);
-        if (status == null) return -1;
-        try {
-            return Integer.parseInt(status.substring(status.lastIndexOf(':') + 1).trim());
-        } catch (NumberFormatException e) {
-            return -1;
-        }
-    }
-
-    /** Query capabilities when building the Settings controls. */
-    public Limits limits(int mode) throws RemoteException {
-        if (mode == FOD_AUTH_STATE) return null;
-        int min = remote.getModeMinValue(PRIMARY, mode);
-        int max = remote.getModeMaxValue(PRIMARY, mode);
-        if (min < 0 || min >= max) return null;
-        Limits limits = new Limits(min, max, remote.getModeDefaultValue(PRIMARY, mode));
-        return limits.accepts(limits.standard()) ? limits : null;
+        return Integer.parseInt(status.substring(status.lastIndexOf(':') + 1).trim());
     }
 
     /** For readable controls, a nonnegative status means the HAL accepted the request. */
     public boolean set(int mode, int value) throws RemoteException {
-        return mode != FOD_AUTH_STATE && command(mode, value) >= 0;
+        return command(mode, value) >= 0;
     }
 }
