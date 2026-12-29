@@ -13,6 +13,7 @@ public final class TouchPanel {
     public static final int GAME = 0;
     public static final int EDGE = 7;
     public static final int FOD_ENABLE = 10;
+    public static final int AOD_ENABLE = 11;
     public static final int DOUBLE_TAP = 14;
     public static final int FOD_AUTH_STATE = 41;
     public static final int SUPER_REPORT = 202;
