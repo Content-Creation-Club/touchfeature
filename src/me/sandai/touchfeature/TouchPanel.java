@@ -11,14 +11,18 @@ import vendor.xiaomi.hw.touchfeature.ITouchFeature;
 public final class TouchPanel {
     private static final int PRIMARY = 0;
     public static final int GAME = 0;
+    public static final int TOLERANCE = 3;
+    public static final int AIM_SENSITIVITY = 4;
+    public static final int TAP_STABILITY = 5;
     public static final int EDGE = 7;
     public static final int FOD_ENABLE = 10;
     public static final int AOD_ENABLE = 11;
     public static final int DOUBLE_TAP = 14;
-    public static final int FOD_AUTH_STATE = 41;
+    public static final int NON_UI = 17;
     public static final int SUPER_REPORT = 202;
+    public static final int MOVE_JITTER = 206;
 
-    final ITouchFeature remote;
+    private final ITouchFeature remote;
 
     TouchPanel(IBinder binder) { remote = ITouchFeature.Stub.asInterface(binder); }
 
@@ -27,14 +31,12 @@ public final class TouchPanel {
         return remote.setModeValue(PRIMARY, mode, value);
     }
 
-    public int read(int mode) throws RemoteException {
-        if (mode != SUPER_REPORT) return remote.getModeCurValue(PRIMARY, mode);
-        // The integer getter for super report returns zero even while enabled.
-        String status = remote.getModeCurValueString(PRIMARY, mode);
-        return Integer.parseInt(status.substring(status.lastIndexOf(':') + 1).trim());
+    /** For table-backed modes only. THP commands have explicit off values. */
+    public int defaultValue(int mode) throws RemoteException {
+        return remote.getModeDefaultValue(PRIMARY, mode);
     }
 
-    /** For readable controls, a nonnegative status means the HAL accepted the request. */
+    /** A nonnegative status indicates acceptance, not completion of the queued write. */
     public boolean set(int mode, int value) throws RemoteException {
         return command(mode, value) >= 0;
     }

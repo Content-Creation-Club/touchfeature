@@ -1,6 +1,10 @@
 // Copyright (C) 2026 YorokobiMaster
 // SPDX-License-Identifier: Apache-2.0
 
+package {
+    default_applicable_licenses: ["touchfeature-license"],
+}
+
 license {
     name: "touchfeature-license",
     license_kinds: ["SPDX-license-identifier-Apache-2.0"],
@@ -9,6 +13,36 @@ license {
 
 java_library {
     name: "touchfeature-client",
-    licenses: ["touchfeature-license"],
+    srcs: ["client/**/*.java", "client/**/*.aidl"],
+    aidl: { local_include_dirs: ["client"] },
+}
+
+java_library {
+    name: "touchfeature-hal",
     srcs: ["src/**/*.java", "aidl/**/*.aidl"],
+}
+
+java_library {
+    name: "touchfeature-service",
+    srcs: ["service/**/*.java"],
+    libs: ["services.core"],
+    static_libs: ["touchfeature-client", "touchfeature-hal"],
+    system_ext_specific: true,
+    installable: true,
+}
+
+android_app {
+    name: "touchfeature-settings",
+    srcs: ["settings/**/*.java"],
+    certificate: "platform",
+    system_ext_specific: true,
+    platform_apis: true,
+    static_libs: [
+        "touchfeature-client",
+        "SettingsLibCollapsingToolbarBaseActivity",
+        "SettingsLibSelectorWithWidgetPreference",
+        "SettingsLibSettingsTheme",
+        "SettingsLibTile",
+        "androidx.preference_preference",
+    ],
 }

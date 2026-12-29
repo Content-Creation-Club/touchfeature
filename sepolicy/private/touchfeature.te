@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+type touchfeature_service, service_manager_type, system_server_service;
+allow platform_app touchfeature_service:service_manager find;
+
+system_internal_prop(touchfeature_config_prop)
+get_prop(system_server, touchfeature_config_prop)
