@@ -1,2 +1,0 @@
-ro.touchfeature.super_report_hz u:object_r:touchfeature_config_prop:s0 exact int
-ro.touchfeature.manual_sampling u:object_r:touchfeature_config_prop:s0 exact bool

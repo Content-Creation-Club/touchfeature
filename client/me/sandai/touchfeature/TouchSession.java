@@ -13,9 +13,8 @@ public final class TouchSession implements AutoCloseable {
     static final TouchRequest NONE = new TouchRequest.Builder().build();
 
     private final ITouchFeatureService service = getService();
-    private final int superReportHz = settings(service).getInt(ITouchFeatureService.SUPER_HZ);
+    private final Bundle capabilities = settings(service);
     private IBinder token;
-    private TouchRequest current = NONE;
 
     static ITouchFeatureService getService() {
         return ITouchFeatureService.Stub.asInterface(
@@ -31,18 +30,25 @@ public final class TouchSession implements AutoCloseable {
         }
     }
 
-    public int getSuperReportHz() { return superReportHz; }
+    /** Selectable rates in Hz, or an empty array when the service is unavailable. */
+    public int[] getReportRates() {
+        int[] rates = capabilities.getIntArray(ITouchFeatureService.REPORT_RATES);
+        return rates == null ? new int[0] : rates;
+    }
 
+    /** A nonempty request takes ownership, even if another session replaced the same request. */
     public void update(TouchRequest next) {
-        if (service == null || current.equals(next)) return;
+        if (service == null) return;
         boolean release = NONE.equals(next);
-        if (token == null) token = new Binder();
+        if (token == null) {
+            if (release) return;
+            token = new Binder();
+        }
         try {
             service.update(token, release ? null : next);
         } catch (RemoteException e) {
             throw e.rethrowFromSystemServer();
         }
-        current = next;
         if (release) token = null;
     }
 

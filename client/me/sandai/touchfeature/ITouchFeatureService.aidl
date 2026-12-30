@@ -8,9 +8,8 @@ import me.sandai.touchfeature.TouchRequest;
 
 interface ITouchFeatureService {
     const String SERVICE_NAME = "touchfeature";
-    const String SUPER_HZ = "superReportHz";
+    const String REPORT_RATES = "reportRates";
     const String MANUAL_SAMPLING = "manualSampling";
-    const String EDGE_KEY = "edge";
     const String RATE_KEY = "touch_sampling_rate";
 
     Bundle getSettings();

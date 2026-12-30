@@ -22,7 +22,6 @@ import android.os.IBinder;
 import android.os.PowerManager;
 import android.os.RemoteCallback;
 import android.os.RemoteException;
-import android.os.SystemProperties;
 import android.util.Log;
 import android.util.SparseIntArray;
 
@@ -32,25 +31,23 @@ import java.util.Objects;
 /** All changes to the built-in panel, including owner death, run on the HAL worker. */
 final class TouchControls extends ITouchFeatureService.Stub {
     private static final String TAG = "TouchControls";
-    private static final int DEFAULT_EDGE = 2; // mi_tp,edge-filter-array
     private static final int UNSET = -1;
 
     private final Context context;
     private final Handler worker;
     private final SharedPreferences prefs;
     private final PowerManager power;
-    private final int superReportHz = SystemProperties.getInt("ro.touchfeature.super_report_hz", 0);
-    private final boolean manualSampling =
-            SystemProperties.getBoolean("ro.touchfeature.manual_sampling", false);
+    private final ReportRates rates;
     private final SparseIntArray applied = new SparseIntArray();
     private TouchPanel panel;
     private IBinder owner;
     private IBinder.DeathRecipient death;
     private TouchRequest request = TouchSession.NONE;
 
-    TouchControls(Context context, Handler worker) {
+    TouchControls(Context context, Handler worker, ReportRates rates) {
         this.context = context;
         this.worker = worker;
+        this.rates = rates;
         power = context.getSystemService(PowerManager.class);
         File file = new File(Environment.getDataSystemDirectory(), "touchfeature.xml");
         prefs = context.createDeviceProtectedStorageContext()
@@ -87,28 +84,30 @@ final class TouchControls extends ITouchFeatureService.Stub {
 
     private Bundle settings() {
         Bundle state = new Bundle();
-        state.putInt(SUPER_HZ, superReportHz);
-        state.putBoolean(MANUAL_SAMPLING, manualSampling);
-        state.putInt(RATE_KEY, prefs.getInt(RATE_KEY, 0));
-        state.putInt(EDGE_KEY, prefs.getInt(EDGE_KEY, DEFAULT_EDGE));
+        state.putIntArray(REPORT_RATES, rates.frequencies());
+        state.putBoolean(MANUAL_SAMPLING, rates.manualSampling);
+        state.putInt(RATE_KEY, selectedRate());
         return state;
+    }
+
+    private int selectedRate() {
+        if (!rates.manualSampling) return 0;
+        int hz = prefs.getInt(RATE_KEY, 0);
+        return rates.modeFor(hz) == UNSET ? 0 : hz;
     }
 
     @Override public void select(String key, int value, RemoteCallback result) {
         enforceAccess();
         Objects.requireNonNull(result);
         worker.post(() -> {
-            boolean valid = EDGE_KEY.equals(key) && value >= 0 && value <= 3
-                    || RATE_KEY.equals(key) && manualSampling
-                    && (value == 0 || value == 240 || value == superReportHz);
+            boolean valid = RATE_KEY.equals(key) && rates.manualSampling
+                    && (value == 0 || rates.modeFor(value) != UNSET);
             if (!valid) {
                 result.sendResult(null);
                 return;
             }
-            int rate = RATE_KEY.equals(key) ? value : prefs.getInt(RATE_KEY, 0);
-            int edge = EDGE_KEY.equals(key) ? value : prefs.getInt(EDGE_KEY, UNSET);
-            if (apply(rate, edge, false)) {
-                prefs.edit().putInt(key, value).apply();
+            if (apply(value, false)) {
+                prefs.edit().putInt(RATE_KEY, value).apply();
                 result.sendResult(settings());
             } else {
                 // A two-command rate change can fail after enabling GAME.
@@ -152,21 +151,20 @@ final class TouchControls extends ITouchFeatureService.Stub {
     }
 
     private void sync(boolean replay) {
-        apply(prefs.getInt(RATE_KEY, 0), prefs.getInt(EDGE_KEY, UNSET), replay);
+        apply(selectedRate(), replay);
     }
 
-    private boolean apply(int manualHz, int baseEdge, boolean replay) {
+    private boolean apply(int manualHz, boolean replay) {
         if (panel == null) return false;
         boolean awake = power.isInteractive();
         TouchRequest active = awake ? request : TouchSession.NONE;
-        int rate = awake && manualSampling && manualHz != 0 ? manualHz : active.reportHz;
-        int boost = rate == superReportHz ? 1 : rate == 240 ? 0 : UNSET;
+        int rate = awake && manualHz != 0 ? manualHz : active.reportHz;
+        int boost = rates.modeFor(rate);
         int response = active.response;
         boolean tuned = boost != UNSET || response != UNSET || active.tolerance != UNSET
                 || active.aimSensitivity != UNSET || active.tapStability != UNSET;
-        int edge = active.edge == UNSET ? baseEdge : active.edge;
         try {
-            boolean ok = write(EDGE, edge, replay);
+            boolean ok = write(EDGE, active.edge, replay);
             if (tuned && !write(GAME, 1, replay)) return false;
             ok &= write(SUPER_REPORT, boost, replay);
 
